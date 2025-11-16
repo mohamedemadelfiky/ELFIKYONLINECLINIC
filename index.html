@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EL FIKY CLINICAL NAVIGATOR - Enhanced Localized Prostate Cancer</title>
+    
+    <!-- External Libraries -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { font-size: 12px; }
+            .modal { position: static !important; display: block !important; }
+        }
+        
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        
+        .treatment-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .risk-very-low { border-left: 4px solid #10b981; }
+        .risk-low { border-left: 4px solid #3b82f6; }
+        .risk-fav-int { border-left: 4px solid #f59e0b; }
+        .risk-unfav-int { border-left: 4px solid #f97316; }
+        .risk-high { border-left: 4px solid #ef4444; }
+        .risk-very-high { border-left: 4px solid #dc2626; }
+        .risk-metastatic { border-left: 4px solid #7c2d12; }
+        
+        .psa-dt-excellent { color: #10b981; font-weight: bold; }
+        .psa-dt-good { color: #3b82f6; font-weight: bold; }
+        .psa-dt-concerning { color: #f59e0b; font-weight: bold; }
+        .psa-dt-urgent { color: #ef4444; font-weight: bold; }
+        
+        .chart-container { 
+            height: 400px; 
+            position: relative;
+        }
+        
+        .auto-age-indicator {
+            color: #10b981;
+            font-size: 12px;
+            font-style: italic;
+        }
+
+        .selective-criteria {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            border: 2px dashed #9ca3af;
+            transition: all 0.3s ease;
+        }
+        
+        .selective-criteria.active {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-color: #f59e0b;
+        }
+
+        .real-time-chart {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <!-- Header -->
+    <header class="bg-blue-800 text-white py-4 shadow-lg no-print">
+        <div class="container mx-auto px-4">
+            <h1 class="text-2xl md:text-3xl font-bold text-center">
+                <i class="fas fa-stethoscope mr-2"></i>EL FIKY CLINICAL NAVIGATOR
+            </h1>
+            <p class="text-center text-blue-100 mt-1">Enhanced for Localized Prostate Cancer Management</p>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        
+        <!-- Patient Information -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-user mr-2 text-blue-600"></i>Patient Information
+            </h2>
+            <div class="grid md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Patient Name</label>
+                    <input type="text" id="patientName" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter patient name">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Patient ID</label>
+                    <input type="text" id="patientId" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Enter patient ID">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Age</label>
+                    <input type="number" id="patientAge" min="40" max="100" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Age" oninput="autoUpdateLifeExpectancy()">
+                    <small class="auto-age-indicator">Automatically updates life expectancy calculator</small>
+                </div>
+            </div>
+        </section>
+
+        <!-- Risk Stratification Calculator -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-calculator mr-2 text-green-600"></i>Risk Stratification Calculator
+            </h2>
+            
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm font-medium mb-1">PSA (ng/mL)</label>
+                    <input type="number" id="psa" step="0.1" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="PSA value" oninput="calculatePSADensity()">
+                    <small class="text-gray-600">Total PSA at diagnosis</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Prostate Volume (cc)</label>
+                    <input type="number" id="prostateVolume" step="0.1" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Prostate volume" oninput="calculatePSADensity()">
+                    <small class="text-gray-600">From TRUS or MRI measurement</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">PSA Density (ng/mL/cc)</label>
+                    <input type="number" id="psaDensity" step="0.01" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Auto-calculated" readonly>
+                    <small class="text-gray-600">PSA / Prostate Volume</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Digital Rectal Examination (DRE)</label>
+                    <select id="dre" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select DRE findings</option>
+                        <option value="normal">Normal - No palpable nodules or induration</option>
+                        <option value="abnormal">Abnormal - Palpable nodule, induration, or asymmetry</option>
+                        <option value="t3">T3 - Extracapsular extension palpable</option>
+                        <option value="t4">T4 - Fixed or invading adjacent structures</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">ISUP Grade Group</label>
+                    <select id="isup" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select ISUP Grade</option>
+                        <option value="1">Grade Group 1 - Gleason ≤6 (3+3)</option>
+                        <option value="2">Grade Group 2 - Gleason 7 (3+4)</option>
+                        <option value="3">Grade Group 3 - Gleason 7 (4+3)</option>
+                        <option value="4">Grade Group 4 - Gleason 8 (4+4, 3+5, 5+3)</option>
+                        <option value="5">Grade Group 5 - Gleason 9-10 (4+5, 5+4, 5+5)</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Clinical T-stage (EAU 2025)</label>
+                    <select id="tstage" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select T-stage</option>
+                        <option value="t0">T0 - No evidence of primary tumor (after treatment)</option>
+                        <option value="t1a">T1a - Incidental finding ≤5% of resected tissue (TURP/enucleation)</option>
+                        <option value="t1b">T1b - Incidental finding >5% of resected tissue (TURP/enucleation)</option>
+                        <option value="t1c">T1c - Non-palpable, PSA-detected via needle biopsy</option>
+                        <option value="t2a">T2a - Tumor involves ≤50% of one lobe</option>
+                        <option value="t2b">T2b - Tumor involves >50% of one lobe</option>
+                        <option value="t2c">T2c - Tumor involves both lobes</option>
+                        <option value="t3a">T3a - Extracapsular extension (unilateral/bilateral)</option>
+                        <option value="t3b">T3b - Seminal vesicle invasion</option>
+                        <option value="t4">T4 - Fixed tumor or invading adjacent structures</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Total Biopsy Cores</label>
+                    <input type="number" id="totalCores" min="6" max="24" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Total cores taken">
+                    <small class="text-gray-600">Standard systematic biopsy cores</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Positive Cores</label>
+                    <input type="number" id="positiveCores" min="0" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Cores with cancer" oninput="calculateCorePercentage()">
+                    <small class="text-gray-600">Number of cores containing cancer</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Maximum Cancer Percentage per Core</label>
+                    <input type="number" id="maxCancerPercentage" min="0" max="100" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="Max % in any core">
+                    <small class="text-gray-600">Highest cancer % in single core</small>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Nodal Status</label>
+                    <select id="nodalStatus" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="nx">Nx - Regional lymph nodes cannot be assessed</option>
+                        <option value="n0">N0 - No regional lymph node metastasis</option>
+                        <option value="n1">N1 - Regional lymph node metastasis</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Genomic Testing</label>
+                    <select id="genomicTest" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="not-done">Not performed</option>
+                        <option value="brca1-positive">BRCA1 positive - Homologous recombination deficiency</option>
+                        <option value="brca2-positive">BRCA2 positive - Homologous recombination deficiency</option>
+                        <option value="brca-negative">BRCA1/2 negative</option>
+                        <option value="msi-high">MSI-high - Mismatch repair deficiency</option>
+                        <option value="msi-stable">MSI-stable</option>
+                        <option value="other-mutation">Other actionable mutation</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1">Perineural Invasion (PNI)</label>
+                    <select id="pni" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select PNI status</option>
+                        <option value="absent">Absent - No perineural invasion identified</option>
+                        <option value="present">Present - Perineural invasion detected</option>
+                        <option value="extensive">Extensive - Widespread perineural invasion</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="mt-6 flex flex-wrap gap-4">
+                <button onclick="calculateRiskStratification()" class="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition-colors">
+                    <i class="fas fa-calculator mr-2"></i>Calculate Risk Stratification
+                </button>
+                <div id="riskResult" class="flex-1 p-3 rounded-md border-l-4 hidden"></div>
+            </div>
+
+            <!-- Selective Criteria Panel (appears for Very Low / Favorable Intermediate Risk) -->
+            <div id="selectiveCriteria" class="selective-criteria rounded-lg p-6 mt-6 hidden">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-filter mr-2 text-orange-600"></i>
+                    <span id="selectiveCriteriaTitle">Selective Criteria Assessment</span>
+                </h3>
+                
+                <div id="selectiveCriteriaContent" class="grid md:grid-cols-2 gap-4">
+                    <!-- Content will be populated dynamically -->
+                </div>
+                
+                <div class="mt-4 p-3 bg-white rounded-md border">
+                    <div class="font-semibold mb-2">Selective Criteria Interpretation:</div>
+                    <div id="selectiveCriteriaInterpretation" class="text-sm text-gray-700">
+                        <!-- Interpretation will be populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Life Expectancy Calculator -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-clock mr-2 text-purple-600"></i>Life Expectancy Calculator
+                <span id="ageIndicator" class="text-sm text-gray-500 ml-2 hidden">Age: <span id="currentAge"></span> years</span>
+            </h2>
+            
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <label class="block text-sm font-medium mb-1">ECOG Performance Status</label>
+                    <select id="ecog" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" onchange="autoUpdateLifeExpectancy()">
+                        <option value="">Select ECOG</option>
+                        <option value="0">0 - Fully active, no restrictions</option>
+                        <option value="1">1 - Restricted in strenuous activity</option>
+                        <option value="2">2 - Ambulatory >50% waking hours</option>
+                        <option value="3">3 - Capable of limited self-care</option>
+                        <option value="4">4 - Completely disabled</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Charlson Comorbidity Index</label>
+                    <select id="charlson" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" onchange="autoUpdateLifeExpectancy()">
+                        <option value="">Select CCI Score</option>
+                        <option value="0">0 - No comorbidities</option>
+                        <option value="1">1-2 - Mild comorbidity burden</option>
+                        <option value="3">3-4 - Moderate comorbidity burden</option>
+                        <option value="5">≥5 - Severe comorbidity burden</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">G8 Geriatric Score</label>
+                    <select id="g8Score" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" onchange="autoUpdateLifeExpectancy()">
+                        <option value="">Select G8 Score</option>
+                        <option value="17">15-17 - No geriatric problems</option>
+                        <option value="14">12-14 - Mild geriatric impairment</option>
+                        <option value="11">9-11 - Moderate geriatric impairment</option>
+                        <option value="8">≤8 - Severe geriatric impairment</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Calculated Life Expectancy</label>
+                    <div id="lifeExpectancyResult" class="w-full p-2 border rounded-md bg-gray-50 text-center font-semibold text-lg">
+                        Not calculated
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-4">
+                <button onclick="calculateLifeExpectancy()" class="bg-purple-600 text-white px-6 py-2 rounded-md hover:bg-purple-700 transition-colors">
+                    <i class="fas fa-calculator mr-2"></i>Calculate Life Expectancy
+                </button>
+            </div>
+        </section>
+
+        <!-- PSA Doubling Time Calculator -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-chart-line mr-2 text-red-600"></i>PSA Doubling Time Calculator
+                <div class="ml-auto text-sm">
+                    <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">
+                        <i class="fas fa-sync mr-1"></i>Real-time Updates
+                    </span>
+                </div>
+            </h2>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="font-medium mb-3">PSA Measurements</h3>
+                    <div id="psaMeasurements">
+                        <div class="flex gap-2 mb-2">
+                            <input type="date" class="flex-1 p-2 border rounded-md psa-date" placeholder="Date" onchange="updatePSAChartRealTime()">
+                            <input type="number" step="0.1" class="flex-1 p-2 border rounded-md psa-value" placeholder="PSA (ng/mL)" oninput="updatePSAChartRealTime()">
+                            <button onclick="removePSAMeasurement(this)" class="bg-red-500 text-white px-3 py-2 rounded-md hover:bg-red-600">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                        </div>
+                        <div class="flex gap-2 mb-2">
+                            <input type="date" class="flex-1 p-2 border rounded-md psa-date" placeholder="Date" onchange="updatePSAChartRealTime()">
+                            <input type="number" step="0.1" class="flex-1 p-2 border rounded-md psa-value" placeholder="PSA (ng/mL)" oninput="updatePSAChartRealTime()">
+                            <button onclick="removePSAMeasurement(this)" class="bg-red-500 text-white px-3 py-2 rounded-md hover:bg-red-600">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-2 mt-3">
+                        <button onclick="addPSAMeasurement()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                            <i class="fas fa-plus mr-2"></i>Add PSA Value
+                        </button>
+                        <button onclick="calculatePSADT()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700">
+                            <i class="fas fa-calculator mr-2"></i>Calculate PSA-DT
+                        </button>
+                    </div>
+                    
+                    <div id="psaDTResult" class="mt-4 p-3 rounded-md border hidden">
+                        <div class="font-semibold text-lg mb-2">PSA Doubling Time Results</div>
+                        <div id="psaDTValue" class="text-2xl font-bold mb-2"></div>
+                        <div id="psaDTRecommendation" class="text-sm"></div>
+                        <div id="psaDTBadges" class="mt-2"></div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="font-medium mb-3 flex items-center">
+                        PSA Trend Chart 
+                        <span class="ml-2 text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">Live</span>
+                    </h3>
+                    <div class="chart-container real-time-chart" style="height: 400px;">
+                        <canvas id="psaChart" style="height: 100%; width: 100%;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Treatment Planning -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-clipboard-check mr-2 text-indigo-600"></i>Management Planning
+            </h2>
+            
+            <div class="grid md:grid-cols-3 gap-4 mb-6">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Risk Stratification</label>
+                    <select id="managementRisk" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Risk Level</option>
+                        <option value="very-low">Very Low Risk</option>
+                        <option value="low">Low Risk</option>
+                        <option value="fav-intermediate">Favorable Intermediate Risk</option>
+                        <option value="unfav-intermediate">Unfavorable Intermediate Risk</option>
+                        <option value="high">High Risk</option>
+                        <option value="very-high">Very High Risk/Locally Advanced</option>
+                        <option value="metastatic">Metastatic Disease</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">Life Expectancy</label>
+                    <select id="managementLE" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                        <option value="">Select Life Expectancy</option>
+                        <option value=">=10">≥10 years</option>
+                        <option value="5-10">5-10 years</option>
+                        <option value="<5"><5 years</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-1">PSA-DT (months)</label>
+                    <input type="number" id="managementPSADT" step="0.1" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500" placeholder="PSA-DT in months">
+                    <div id="psaDTBadgeIndicator" class="mt-1"></div>
+                </div>
+            </div>
+            
+            <button onclick="generateTreatmentPlan()" class="bg-indigo-600 text-white px-6 py-3 rounded-md hover:bg-indigo-700 transition-colors text-lg font-semibold">
+                <i class="fas fa-magic mr-2"></i>Generate Treatment Plan
+            </button>
+            
+            <div id="treatmentOptions" class="mt-6 hidden">
+                <h3 class="text-lg font-semibold mb-4">Recommended Treatment Options</h3>
+                <div id="treatmentGrid" class="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <!-- Treatment cards will be populated here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Follow-up Planning -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-calendar-check mr-2 text-teal-600"></i>Follow-up Planning
+            </h2>
+            
+            <div id="followupPlan" class="hidden">
+                <div class="mb-4">
+                    <h3 class="font-semibold text-lg mb-2">Recommended Follow-up Protocol</h3>
+                    <div id="followupGrid" class="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <!-- Follow-up cards will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Case Management -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-6 no-print">
+            <h2 class="text-xl font-semibold mb-4 flex items-center">
+                <i class="fas fa-folder mr-2 text-yellow-600"></i>Case Management
+            </h2>
+            
+            <div class="flex flex-wrap gap-4">
+                <button onclick="saveCase()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors">
+                    <i class="fas fa-save mr-2"></i>Save Case
+                </button>
+                <button onclick="loadCase()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                    <i class="fas fa-folder-open mr-2"></i>Load Case
+                </button>
+                <button onclick="deleteCase()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors">
+                    <i class="fas fa-trash mr-2"></i>Delete Case
+                </button>
+                <button onclick="exportToPDF()" class="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 transition-colors">
+                    <i class="fas fa-file-pdf mr-2"></i>Export PDF
+                </button>
+                <button onclick="window.print()" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors">
+                    <i class="fas fa-print mr-2"></i>Print
+                </button>
+            </div>
+            
+            <div class="mt-4">
+                <label class="block text-sm font-medium mb-1">Saved Cases</label>
+                <select id="savedCases" class="w-full md:w-1/3 p-2 border rounded-md focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select a saved case</option>
+                </select>
+            </div>
+        </section>
+    </div>
+
+    <!-- Treatment Detail Modal -->
+    <div id="treatmentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 modal-overlay">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-4xl w-full max-h-screen overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 id="modalTitle" class="text-xl font-bold"></h3>
+                        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="modalContent" class="prose max-w-none">
+                        <!-- Modal content will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-4 mt-8 no-print">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2025 EL FIKY CLINICAL NAVIGATOR - Enhanced Edition. Based on EAU 2025 Guidelines & Campbell's Urology.</p>
+            <div class="flex justify-center items-center mt-2 space-x-4 text-sm">
+                <span class="flex items-center"><span class="w-3 h-3 bg-green-500 rounded mr-1"></span>Very Low/Low Risk</span>
+                <span class="flex items-center"><span class="w-3 h-3 bg-yellow-500 rounded mr-1"></span>Intermediate Risk</span>
+                <span class="flex items-center"><span class="w-3 h-3 bg-red-500 rounded mr-1"></span>High/Very High Risk</span>
+                <span class="flex items-center"><span class="w-3 h-3 bg-gray-800 rounded mr-1"></span>Metastatic</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Global Variables
+        let currentCase = {};
+        let psaChart = null;
+        let treatmentOptions = [];
+        let followupOptions = [];
+
+        // Enhanced Functions
+        
+        // PSA Density Calculator
+        function calculatePSADensity() {
+            const psa = parseFloat(document.getElementById('psa').value);
+            const volume = parseFloat(document.getElementById('prostateVolume').value);
+            const densityField = document.getElementById('psaDensity');
+            
+            if (!isNaN(psa) && !isNaN(volume) && volume > 0) {
+                const density = (psa / volume).toFixed(3);
+                densityField.value = density;
+            } else {
+                densityField.value = '';
+            }
+        }
+
+        // Core Percentage Calculator
+        function calculateCorePercentage() {
+            const totalCores = parseInt(document.getElementById('totalCores').value);
+            const positiveCores = parseInt(document.getElementById('positiveCores').value);
+            
+            if (!isNaN(totalCores) && !isNaN(positiveCores) && totalCores > 0) {
+                const percentage = ((positiveCores / totalCores) * 100).toFixed(1);
+                // Can add display if needed
+            }
+        }
+
+        // Real-time PSA Chart Update
+        function updatePSAChartRealTime() {
+            const dates = Array.from(document.querySelectorAll('.psa-date')).map(input => input.value).filter(date => date);
+            const values = Array.from(document.querySelectorAll('.psa-value')).map(input => parseFloat(input.value)).filter(val => !isNaN(val));
+
+            if (dates.length === values.length && dates.length >= 1) {
+                // Create data points and sort by date
+                const dataPoints = dates.map((date, index) => ({
+                    date: new Date(date),
+                    psa: values[index]
+                })).sort((a, b) => a.date - b.date);
+
+                // Update chart in real-time
+                updatePSAChart(dataPoints);
+            } else if (dates.length === 0 && values.length === 0) {
+                // Clear chart if no data
+                if (psaChart) {
+                    psaChart.destroy();
+                    psaChart = null;
+                }
+            }
+        }
+
+        // Enhanced Risk Stratification with Selective Criteria
+        function calculateRiskStratification() {
+            const psa = parseFloat(document.getElementById('psa').value);
+            const dre = document.getElementById('dre').value;
+            const isup = parseInt(document.getElementById('isup').value);
+            const tstage = document.getElementById('tstage').value;
+            const nodalStatus = document.getElementById('nodalStatus').value;
+            const genomicTest = document.getElementById('genomicTest').value;
+
+            if (!psa || !dre || !isup || !tstage) {
+                alert('Please fill in all required fields (PSA, DRE, ISUP, T-stage)');
+                return;
+            }
+
+            let riskLevel = '';
+            let riskClass = '';
+            let riskDescription = '';
+
+            // Enhanced risk stratification logic based on EAU 2025 guidelines
+            if (nodalStatus === 'n1') {
+                riskLevel = 'Very High Risk (N1 disease)';
+                riskClass = 'risk-very-high';
+                riskDescription = 'Regional lymph node involvement indicates very high-risk disease requiring multimodal therapy.';
+            } else if (isup >= 4 || tstage.includes('t3') || tstage === 't4' || psa > 20) {
+                // Check for very high risk criteria
+                if ((isup === 5) || (tstage === 't3b') || (tstage === 't4') || (psa > 40) || 
+                    (genomicTest.includes('brca') && genomicTest.includes('positive'))) {
+                    riskLevel = 'Very High Risk/Locally Advanced';
+                    riskClass = 'risk-very-high';
+                    riskDescription = 'Very high-risk disease with significant risk of progression. Consider multimodal therapy with long-term ADT.';
+                } else {
+                    riskLevel = 'High Risk';
+                    riskClass = 'risk-high';
+                    riskDescription = 'High-risk disease requiring aggressive local therapy, often with hormone therapy.';
+                }
+            } else if (isup === 3 || (isup === 2 && psa > 10) || (isup === 2 && tstage === 't2c') || 
+                      (psa > 10 && psa <= 20) || tstage === 't2b' || tstage === 't2c') {
+                // Intermediate risk - subdivide into favorable vs unfavorable
+                const unfavorableFactors = [
+                    isup === 3,
+                    psa > 15,
+                    tstage === 't2c',
+                ];
+                
+                const unfavorableCount = unfavorableFactors.filter(Boolean).length;
+                
+                if (unfavorableCount >= 1 || isup === 3) {
+                    riskLevel = 'Unfavorable Intermediate Risk';
+                    riskClass = 'risk-unfav-int';
+                    riskDescription = 'Unfavorable intermediate risk with higher likelihood of progression. Consider definitive therapy with possible hormone therapy.';
+                } else {
+                    riskLevel = 'Favorable Intermediate Risk';
+                    riskClass = 'risk-fav-int';
+                    riskDescription = 'Favorable intermediate risk. Definitive therapy recommended; active surveillance in highly selected cases.';
+                }
+            } else if (psa >= 10 || isup === 2 || tstage === 't2a') {
+                riskLevel = 'Low Risk';
+                riskClass = 'risk-low';
+                riskDescription = 'Low-risk disease. Active surveillance or definitive therapy options available.';
+            } else {
+                riskLevel = 'Very Low Risk';
+                riskClass = 'risk-very-low';
+                riskDescription = 'Very low-risk disease. Active surveillance strongly recommended if life expectancy ≥10 years.';
+            }
+
+            // Display result
+            const resultDiv = document.getElementById('riskResult');
+            resultDiv.className = `flex-1 p-3 rounded-md border-l-4 ${riskClass}`;
+            resultDiv.innerHTML = `
+                <div class="font-semibold text-lg">${riskLevel}</div>
+                <div class="text-sm text-gray-600">${riskDescription}</div>
+                ${genomicTest.includes('positive') ? '<div class="text-sm font-medium text-red-600 mt-1">⚠️ Actionable genomic mutation detected - Consider genetic counseling</div>' : ''}
+            `;
+            resultDiv.classList.remove('hidden');
+
+            // Show selective criteria if applicable
+            if (riskLevel === 'Very Low Risk' || riskLevel === 'Favorable Intermediate Risk') {
+                showSelectiveCriteria(riskLevel);
+            } else {
+                hideSelectiveCriteria();
+            }
+
+            // Update management risk dropdown
+            const managementRisk = document.getElementById('managementRisk');
+            const riskMapping = {
+                'Very Low Risk': 'very-low',
+                'Low Risk': 'low',
+                'Favorable Intermediate Risk': 'fav-intermediate',
+                'Unfavorable Intermediate Risk': 'unfav-intermediate',
+                'High Risk': 'high',
+                'Very High Risk/Locally Advanced': 'very-high',
+                'Very High Risk (N1 disease)': 'very-high'
+            };
+            managementRisk.value = riskMapping[riskLevel] || '';
+
+            currentCase.riskStratification = {
+                psa, dre, isup, tstage, nodalStatus, genomicTest,
+                riskLevel, riskClass, riskDescription
+            };
+        }
+
+        // Selective Criteria Functions
+        function showSelectiveCriteria(riskLevel) {
+            const panel = document.getElementById('selectiveCriteria');
+            const title = document.getElementById('selectiveCriteriaTitle');
+            const content = document.getElementById('selectiveCriteriaContent');
+            
+            panel.classList.remove('hidden');
+            panel.classList.add('active');
+            
+            if (riskLevel === 'Very Low Risk') {
+                title.textContent = 'Very Low Risk - Selective Active Surveillance Criteria (EAU 2025)';
+                content.innerHTML = `
+                    <div>
+                        <label class="block text-sm font-medium mb-1">PSA Density Threshold</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤0.15 ng/mL/cc</span>
+                            <span id="psaDensityStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Positive Cores Limit</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤2 positive cores</span>
+                            <span id="positiveCoresStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Cancer Percentage per Core</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤50% in any core</span>
+                            <span id="cancerPercentageStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Clinical Stage</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤T2a</span>
+                            <span id="clinicalStageStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                title.textContent = 'Favorable Intermediate Risk - Selective Active Surveillance Criteria (EAU 2025)';
+                content.innerHTML = `
+                    <div>
+                        <label class="block text-sm font-medium mb-1">ISUP Grade Group</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">Grade Group 2 (3+4) only</span>
+                            <span id="isupGradeStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">PSA Density</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤0.20 ng/mL/cc</span>
+                            <span id="psaDensityStatusFav" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Positive Cores</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">≤3 positive cores</span>
+                            <span id="positiveCoresStatusFav" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-1">Cancer Volume</label>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm">Low volume disease</span>
+                            <span id="cancerVolumeStatus" class="text-sm font-medium"></span>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // Update status indicators
+            updateSelectiveCriteriaStatus(riskLevel);
+        }
+
+        function hideSelectiveCriteria() {
+            const panel = document.getElementById('selectiveCriteria');
+            panel.classList.add('hidden');
+            panel.classList.remove('active');
+        }
+
+        function updateSelectiveCriteriaStatus(riskLevel) {
+            const psaDensity = parseFloat(document.getElementById('psaDensity').value);
+            const positiveCores = parseInt(document.getElementById('positiveCores').value);
+            const maxCancerPercentage = parseInt(document.getElementById('maxCancerPercentage').value);
+            const tstage = document.getElementById('tstage').value;
+            const isup = parseInt(document.getElementById('isup').value);
+            
+            let interpretation = '';
+            let eligibleForAS = true;
+            let reasons = [];
+            
+            if (riskLevel === 'Very Low Risk') {
+                // Check PSA density
+                if (!isNaN(psaDensity)) {
+                    const psaDensityEl = document.getElementById('psaDensityStatus');
+                    if (psaDensity <= 0.15) {
+                        psaDensityEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                    } else {
+                        psaDensityEl.innerHTML = '<span class="text-red-600">✗ Exceeds threshold</span>';
+                        eligibleForAS = false;
+                        reasons.push('PSA density >0.15');
+                    }
+                }
+                
+                // Check positive cores
+                if (!isNaN(positiveCores)) {
+                    const positiveCoresEl = document.getElementById('positiveCoresStatus');
+                    if (positiveCores <= 2) {
+                        positiveCoresEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                    } else {
+                        positiveCoresEl.innerHTML = '<span class="text-red-600">✗ Too many positive cores</span>';
+                        eligibleForAS = false;
+                        reasons.push('>2 positive cores');
+                    }
+                }
+                
+                // Check cancer percentage
+                if (!isNaN(maxCancerPercentage)) {
+                    const cancerPercentageEl = document.getElementById('cancerPercentageStatus');
+                    if (maxCancerPercentage <= 50) {
+                        cancerPercentageEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                    } else {
+                        cancerPercentageEl.innerHTML = '<span class="text-red-600">✗ Exceeds 50%</span>';
+                        eligibleForAS = false;
+                        reasons.push('Cancer >50% in core');
+                    }
+                }
+                
+                // Check T-stage
+                const clinicalStageEl = document.getElementById('clinicalStageStatus');
+                if (['t1c', 't2a'].includes(tstage)) {
+                    clinicalStageEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                } else {
+                    clinicalStageEl.innerHTML = '<span class="text-red-600">✗ Stage too high</span>';
+                    eligibleForAS = false;
+                    reasons.push('Clinical stage >T2a');
+                }
+                
+            } else if (riskLevel === 'Favorable Intermediate Risk') {
+                // Check ISUP grade
+                const isupGradeEl = document.getElementById('isupGradeStatus');
+                if (isup === 2) {
+                    isupGradeEl.innerHTML = '<span class="text-green-600">✓ Grade Group 2</span>';
+                } else {
+                    isupGradeEl.innerHTML = '<span class="text-red-600">✗ Wrong grade group</span>';
+                    eligibleForAS = false;
+                    reasons.push('Not Grade Group 2');
+                }
+                
+                // Check PSA density for favorable intermediate
+                if (!isNaN(psaDensity)) {
+                    const psaDensityEl = document.getElementById('psaDensityStatusFav');
+                    if (psaDensity <= 0.20) {
+                        psaDensityEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                    } else {
+                        psaDensityEl.innerHTML = '<span class="text-red-600">✗ Exceeds threshold</span>';
+                        eligibleForAS = false;
+                        reasons.push('PSA density >0.20');
+                    }
+                }
+                
+                // Check positive cores for favorable intermediate
+                if (!isNaN(positiveCores)) {
+                    const positiveCoresEl = document.getElementById('positiveCoresStatusFav');
+                    if (positiveCores <= 3) {
+                        positiveCoresEl.innerHTML = '<span class="text-green-600">✓ Meets criteria</span>';
+                    } else {
+                        positiveCoresEl.innerHTML = '<span class="text-red-600">✗ Too many positive cores</span>';
+                        eligibleForAS = false;
+                        reasons.push('>3 positive cores');
+                    }
+                }
+                
+                // Cancer volume assessment
+                const cancerVolumeEl = document.getElementById('cancerVolumeStatus');
+                if (!isNaN(maxCancerPercentage) && maxCancerPercentage <= 50 && !isNaN(positiveCores) && positiveCores <= 3) {
+                    cancerVolumeEl.innerHTML = '<span class="text-green-600">✓ Low volume</span>';
+                } else {
+                    cancerVolumeEl.innerHTML = '<span class="text-amber-600">⚠ Assess volume carefully</span>';
+                }
+            }
+            
+            // Update interpretation
+            const interpretationEl = document.getElementById('selectiveCriteriaInterpretation');
+            if (eligibleForAS) {
+                interpretation = `<div class="text-green-700 font-medium">✅ MEETS SELECTIVE CRITERIA for Active Surveillance</div>
+                                <div class="text-sm mt-2">Patient meets EAU 2025 criteria for ${riskLevel} active surveillance. Consider discussing AS option with patient, emphasizing the need for strict adherence to monitoring protocol.</div>`;
+            } else {
+                interpretation = `<div class="text-red-700 font-medium">❌ DOES NOT MEET SELECTIVE CRITERIA for Active Surveillance</div>
+                                <div class="text-sm mt-2"><strong>Reasons:</strong> ${reasons.join(', ')}</div>
+                                <div class="text-sm mt-1"><strong>Recommendation:</strong> Definitive therapy recommended (radical prostatectomy or radiotherapy) given failure to meet selective AS criteria.</div>`;
+            }
+            
+            interpretationEl.innerHTML = interpretation;
+            
+            // Store in current case
+            currentCase.selectiveCriteria = {
+                riskLevel,
+                eligibleForAS,
+                reasons,
+                psaDensity,
+                positiveCores,
+                maxCancerPercentage,
+                tstage,
+                isup
+            };
+        }
+
+        // Auto-update functions for age integration
+        function autoUpdateLifeExpectancy() {
+            const age = parseInt(document.getElementById('patientAge').value);
+            const ecog = parseInt(document.getElementById('ecog').value);
+            const charlson = parseInt(document.getElementById('charlson').value);
+            const g8Score = parseInt(document.getElementById('g8Score').value);
+
+            // Show age indicator if age is entered
+            if (!isNaN(age)) {
+                document.getElementById('currentAge').textContent = age;
+                document.getElementById('ageIndicator').classList.remove('hidden');
+            } else {
+                document.getElementById('ageIndicator').classList.add('hidden');
+            }
+
+            // Auto-calculate if all fields are filled
+            if (!isNaN(age) && !isNaN(ecog) && !isNaN(charlson) && !isNaN(g8Score)) {
+                calculateLifeExpectancy();
+            }
+        }
+
+        // Life Expectancy Calculator
+        function calculateLifeExpectancy() {
+            const age = parseInt(document.getElementById('patientAge').value);
+            const ecog = parseInt(document.getElementById('ecog').value);
+            const charlson = parseInt(document.getElementById('charlson').value);
+            const g8Score = parseInt(document.getElementById('g8Score').value);
+
+            if (isNaN(age) || isNaN(ecog) || isNaN(charlson) || isNaN(g8Score)) {
+                alert('Please fill in all fields including patient age');
+                return;
+            }
+
+            let lifeExpectancy = '';
+            let lifeExpectancyClass = '';
+
+            // Life expectancy calculation algorithm with age integration
+            let score = 0;
+            
+            // Age scoring - more prominent weight in calculation
+            if (age >= 85) score += 4;
+            else if (age >= 80) score += 3;
+            else if (age >= 75) score += 2;
+            else if (age >= 70) score += 1;
+            
+            // ECOG scoring
+            score += ecog;
+            
+            // Charlson scoring
+            if (charlson >= 5) score += 3;
+            else if (charlson >= 3) score += 2;
+            else if (charlson >= 1) score += 1;
+            
+            // G8 scoring (inverse)
+            if (g8Score <= 8) score += 3;
+            else if (g8Score <= 11) score += 2;
+            else if (g8Score <= 14) score += 1;
+
+            // Determine life expectancy category with age consideration
+            if (score <= 3 && age < 70) {
+                lifeExpectancy = '≥10 years';
+                lifeExpectancyClass = 'text-green-600';
+            } else if (score <= 6 || (score <= 4 && age < 75)) {
+                lifeExpectancy = '5-10 years';
+                lifeExpectancyClass = 'text-yellow-600';
+            } else {
+                lifeExpectancy = '<5 years';
+                lifeExpectancyClass = 'text-red-600';
+            }
+
+            // Display result
+            const resultDiv = document.getElementById('lifeExpectancyResult');
+            resultDiv.textContent = lifeExpectancy;
+            resultDiv.className = `w-full p-2 border rounded-md text-center font-semibold text-lg ${lifeExpectancyClass}`;
+
+            // Update management life expectancy dropdown
+            const managementLE = document.getElementById('managementLE');
+            managementLE.value = lifeExpectancy === '≥10 years' ? '>=10' : lifeExpectancy === '5-10 years' ? '5-10' : '<5';
+
+            currentCase.lifeExpectancy = {
+                age, ecog, charlson, g8Score, lifeExpectancy, score
+            };
+        }
+
+        // PSA Doubling Time Calculator
+        function addPSAMeasurement() {
+            const container = document.getElementById('psaMeasurements');
+            const newMeasurement = document.createElement('div');
+            newMeasurement.className = 'flex gap-2 mb-2';
+            newMeasurement.innerHTML = `
+                <input type="date" class="flex-1 p-2 border rounded-md psa-date" placeholder="Date" onchange="updatePSAChartRealTime()">
+                <input type="number" step="0.1" class="flex-1 p-2 border rounded-md psa-value" placeholder="PSA (ng/mL)" oninput="updatePSAChartRealTime()">
+                <button onclick="removePSAMeasurement(this)" class="bg-red-500 text-white px-3 py-2 rounded-md hover:bg-red-600">
+                    <i class="fas fa-minus"></i>
+                </button>
+            `;
+            container.appendChild(newMeasurement);
+        }
+
+        function removePSAMeasurement(button) {
+            button.parentElement.remove();
+            updatePSAChartRealTime(); // Update chart when removing measurement
+        }
+
+        function calculatePSADT() {
+            const dates = Array.from(document.querySelectorAll('.psa-date')).map(input => input.value).filter(date => date);
+            const values = Array.from(document.querySelectorAll('.psa-value')).map(input => parseFloat(input.value)).filter(val => !isNaN(val));
+
+            if (dates.length !== values.length || dates.length < 2) {
+                alert('Please enter at least 2 PSA measurements with dates');
+                return;
+            }
+
+            // Create data points and sort by date
+            const dataPoints = dates.map((date, index) => ({
+                date: new Date(date),
+                psa: values[index]
+            })).sort((a, b) => a.date - b.date);
+
+            // Calculate PSA doubling time using linear regression on log-transformed data
+            const n = dataPoints.length;
+            const timePoints = dataPoints.map(point => (point.date - dataPoints[0].date) / (1000 * 60 * 60 * 24 * 30.44)); // months
+            const logPSA = dataPoints.map(point => Math.log(point.psa));
+
+            // Linear regression: y = mx + b (where y = log(PSA), x = time in months)
+            const sumX = timePoints.reduce((sum, x) => sum + x, 0);
+            const sumY = logPSA.reduce((sum, y) => sum + y, 0);
+            const sumXY = timePoints.reduce((sum, x, i) => sum + x * logPSA[i], 0);
+            const sumX2 = timePoints.reduce((sum, x) => sum + x * x, 0);
+
+            const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+            const psaDT = Math.log(2) / slope; // PSA doubling time in months
+
+            // Display results
+            const resultDiv = document.getElementById('psaDTResult');
+            const valueDiv = document.getElementById('psaDTValue');
+            const recommendationDiv = document.getElementById('psaDTRecommendation');
+            const badgesDiv = document.getElementById('psaDTBadges');
+
+            let dtClass = '';
+            let recommendation = '';
+            let badge = '';
+
+            if (psaDT < 3) {
+                dtClass = 'psa-dt-urgent';
+                recommendation = 'Urgent: Very rapid PSA doubling suggests aggressive biology. Consider immediate staging and treatment intensification.';
+                badge = '<span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-sm font-medium">Urgent (<3 months)</span>';
+            } else if (psaDT <= 10) {
+                dtClass = 'psa-dt-concerning';
+                recommendation = 'Concerning: Moderately rapid doubling. Consider treatment modification or closer monitoring.';
+                badge = '<span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-sm font-medium">Concerning (3-10 months)</span>';
+            } else {
+                dtClass = 'psa-dt-good';
+                recommendation = 'Favorable: Slow PSA doubling supports less aggressive disease course.';
+                badge = '<span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-sm font-medium">Favorable (>10 months)</span>';
+            }
+
+            valueDiv.className = dtClass;
+            valueDiv.textContent = `${psaDT.toFixed(1)} months`;
+            recommendationDiv.textContent = recommendation;
+            badgesDiv.innerHTML = badge;
+            resultDiv.classList.remove('hidden');
+
+            // Update management PSA-DT field
+            document.getElementById('managementPSADT').value = psaDT.toFixed(1);
+            updatePSADTBadge(psaDT);
+
+            // Update chart
+            updatePSAChart(dataPoints);
+
+            currentCase.psaDT = {
+                dataPoints, psaDT, slope, recommendation
+            };
+        }
+
+        function updatePSADTBadge(psaDT) {
+            const badgeDiv = document.getElementById('psaDTBadgeIndicator');
+            let badge = '';
+
+            if (psaDT < 3) {
+                badge = '<span class="bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs">Urgent (<3mo)</span>';
+            } else if (psaDT <= 10) {
+                badge = '<span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs">Concerning (3-10mo)</span>';
+            } else {
+                badge = '<span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Favorable (>10mo)</span>';
+            }
+
+            badgeDiv.innerHTML = badge;
+        }
+
+        // Enhanced PSA Chart Function with Real-time Updates - COMPLETELY REBUILT
+        function updatePSAChart(dataPoints) {
+            const canvas = document.getElementById('psaChart');
+            const ctx = canvas.getContext('2d');
+
+            // Destroy existing chart
+            if (psaChart) {
+                psaChart.destroy();
+            }
+
+            if (!dataPoints || dataPoints.length === 0) {
+                // Display empty state with better visual
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#9CA3AF';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Enter PSA values to view interactive trend chart', canvas.width / 2, canvas.height / 2);
+                ctx.font = '14px Arial';
+                ctx.fillText('Chart will update automatically as you enter dates and values', canvas.width / 2, canvas.height / 2 + 30);
+                return;
+            }
+
+            // Prepare chart data with proper date formatting
+            const chartData = dataPoints.map(point => ({
+                x: point.date.toISOString().split('T')[0], // Format as YYYY-MM-DD
+                y: point.psa
+            }));
+
+            // Create labels for x-axis
+            const labels = dataPoints.map(point => {
+                return point.date.toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'short', 
+                    day: 'numeric' 
+                });
+            });
+
+            // Create new chart with enhanced configuration - using simpler approach
+            psaChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'PSA Level (ng/mL)',
+                        data: dataPoints.map(point => point.psa),
+                        borderColor: 'rgb(239, 68, 68)',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.3,
+                        pointBackgroundColor: 'rgb(239, 68, 68)',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 3,
+                        pointRadius: 8,
+                        pointHoverRadius: 12,
+                        pointHoverBorderWidth: 4,
+                        pointHoverBackgroundColor: 'rgb(220, 38, 38)',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 1200,
+                        easing: 'easeInOutQuart'
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Measurement Date',
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                },
+                                color: '#374151'
+                            },
+                            grid: {
+                                color: 'rgba(156, 163, 175, 0.3)',
+                                drawBorder: true
+                            },
+                            ticks: {
+                                color: '#374151',
+                                font: {
+                                    size: 12
+                                },
+                                maxRotation: 45
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'PSA Level (ng/mL)',
+                                font: {
+                                    size: 14,
+                                    weight: 'bold'
+                                },
+                                color: '#374151'
+                            },
+                            grid: {
+                                color: 'rgba(156, 163, 175, 0.3)',
+                                drawBorder: true
+                            },
+                            ticks: {
+                                color: '#374151',
+                                font: {
+                                    size: 12
+                                },
+                                callback: function(value) {
+                                    return value.toFixed(1);
+                                }
+                            },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `PSA Trend Analysis (${dataPoints.length} measurements)`,
+                            font: {
+                                size: 18,
+                                weight: 'bold'
+                            },
+                            padding: 20,
+                            color: '#1F2937'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 20,
+                                font: {
+                                    size: 13,
+                                    weight: '500'
+                                }
+                            }
+                        },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                            titleColor: '#F3F4F6',
+                            bodyColor: '#F3F4F6',
+                            borderColor: 'rgb(239, 68, 68)',
+                            borderWidth: 2,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            callbacks: {
+                                title: function(context) {
+                                    const point = dataPoints[context[0].dataIndex];
+                                    return `Date: ${point.date.toLocaleDateString()}`;
+                                },
+                                label: function(context) {
+                                    return `PSA: ${context.parsed.y.toFixed(2)} ng/mL`;
+                                },
+                                afterBody: function(context) {
+                                    const idx = context[0].dataIndex;
+                                    let additionalInfo = [];
+                                    
+                                    // Add change from previous measurement
+                                    if (idx > 0) {
+                                        const current = dataPoints[idx];
+                                        const previous = dataPoints[idx - 1];
+                                        const change = current.psa - previous.psa;
+                                        const percentChange = ((change / previous.psa) * 100).toFixed(1);
+                                        const timeDiff = Math.round((current.date - previous.date) / (1000 * 60 * 60 * 24));
+                                        
+                                        additionalInfo.push(`Change: ${change >= 0 ? '+' : ''}${change.toFixed(2)} ng/mL (${percentChange}%)`);
+                                        additionalInfo.push(`Time difference: ${timeDiff} days`);
+                                    }
+                                    
+                                    // Add trend indicator
+                                    if (dataPoints.length >= 2) {
+                                        const trend = calculateTrend(dataPoints.slice(0, idx + 1));
+                                        additionalInfo.push(`Trend: ${trend}`);
+                                    }
+                                    
+                                    return additionalInfo;
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    elements: {
+                        line: {
+                            capBezierPoints: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // Helper function to calculate trend
+        function calculateTrend(points) {
+            if (points.length < 2) return 'Insufficient data';
+            
+            const lastPoint = points[points.length - 1];
+            const firstPoint = points[0];
+            const change = lastPoint.psa - firstPoint.psa;
+            
+            if (change > 1) return 'Rising significantly';
+            else if (change > 0.1) return 'Rising moderately';
+            else if (change > -0.1) return 'Stable';
+            else if (change > -1) return 'Declining moderately';
+            else return 'Declining significantly';
+        }
+
+        // Treatment Planning
+        function generateTreatmentPlan() {
+            const risk = document.getElementById('managementRisk').value;
+            const lifeExpectancy = document.getElementById('managementLE').value;
+            const psaDT = parseFloat(document.getElementById('managementPSADT').value) || null;
+
+            if (!risk || !lifeExpectancy) {
+                alert('Please select risk stratification and life expectancy');
+                return;
+            }
+
+            // Consider selective criteria in treatment planning
+            let selectiveCriteriaModification = '';
+            if (currentCase.selectiveCriteria) {
+                if ((risk === 'very-low' || risk === 'fav-intermediate') && !currentCase.selectiveCriteria.eligibleForAS) {
+                    selectiveCriteriaModification = 'selective_criteria_failed';
+                } else if ((risk === 'very-low' || risk === 'fav-intermediate') && currentCase.selectiveCriteria.eligibleForAS) {
+                    selectiveCriteriaModification = 'selective_criteria_met';
+                }
+            }
+
+            // Generate treatment recommendations based on guidelines
+            treatmentOptions = generateTreatmentOptions(risk, lifeExpectancy, psaDT, selectiveCriteriaModification);
+            followupOptions = generateFollowupOptions(risk, lifeExpectancy, psaDT);
+
+            displayTreatmentOptions();
+            displayFollowupOptions();
+
+            document.getElementById('treatmentOptions').classList.remove('hidden');
+            document.getElementById('followupPlan').classList.remove('hidden');
+
+            currentCase.treatmentPlan = {
+                risk, lifeExpectancy, psaDT, treatmentOptions, followupOptions, selectiveCriteriaModification
+            };
+        }
+
+        function generateTreatmentOptions(risk, lifeExpectancy, psaDT, selectiveCriteriaModification = '') {
+            const options = [];
+
+            // Enhanced treatment logic based on EAU 2025 guidelines with selective criteria
+            switch (risk) {
+                case 'very-low':
+                    if (selectiveCriteriaModification === 'selective_criteria_failed') {
+                        // Failed selective criteria - offer definitive therapy
+                        options.push('radical-prostatectomy', 'ebrt', 'brachytherapy');
+                    } else if (lifeExpectancy === '>=10' && (psaDT === null || psaDT > 10)) {
+                        options.push('active-surveillance');
+                    } else if (lifeExpectancy === '5-10') {
+                        options.push('active-surveillance', 'watchful-waiting');
+                    } else {
+                        options.push('watchful-waiting');
+                    }
+                    break;
+
+                case 'low':
+                    if (lifeExpectancy === '>=10') {
+                        options.push('active-surveillance', 'radical-prostatectomy', 'ebrt', 'brachytherapy');
+                    } else if (lifeExpectancy === '5-10') {
+                        options.push('active-surveillance', 'radical-prostatectomy', 'ebrt');
+                    } else {
+                        options.push('watchful-waiting');
+                    }
+                    break;
+
+                case 'fav-intermediate':
+                    if (selectiveCriteriaModification === 'selective_criteria_met' && lifeExpectancy === '>=10' && (psaDT === null || psaDT > 12)) {
+                        options.push('active-surveillance', 'radical-prostatectomy', 'ebrt', 'combined-modality');
+                    } else if (lifeExpectancy === '>=10') {
+                        options.push('radical-prostatectomy', 'ebrt', 'brachytherapy', 'combined-modality');
+                    } else if (lifeExpectancy === '5-10') {
+                        options.push('radical-prostatectomy', 'ebrt', 'combined-modality');
+                    } else {
+                        options.push('watchful-waiting', 'adt');
+                    }
+                    break;
+
+                case 'unfav-intermediate':
+                    if (lifeExpectancy === '>=10') {
+                        options.push('radical-prostatectomy', 'combined-modality');
+                    } else if (lifeExpectancy === '5-10') {
+                        options.push('radical-prostatectomy', 'combined-modality');
+                    } else {
+                        options.push('adt', 'palliative');
+                    }
+                    break;
+
+                case 'high':
+                case 'very-high':
+                    if (lifeExpectancy === '>=10') {
+                        options.push('radical-prostatectomy', 'combined-modality', 'systemic-intensification');
+                    } else if (lifeExpectancy === '5-10') {
+                        options.push('combined-modality', 'adt');
+                    } else {
+                        options.push('adt', 'palliative');
+                    }
+                    break;
+
+                case 'metastatic':
+                    options.push('adt', 'systemic-intensification', 'palliative');
+                    break;
+            }
+
+            // Modify recommendations based on PSA-DT
+            if (psaDT !== null && psaDT < 3) {
+                // Remove conservative options for rapid PSA-DT
+                const conservativeOptions = ['active-surveillance', 'watchful-waiting'];
+                return options.filter(opt => !conservativeOptions.includes(opt));
+            }
+
+            return options;
+        }
+
+        function generateFollowupOptions(risk, lifeExpectancy, psaDT) {
+            const options = [];
+
+            // Basic follow-up for all patients
+            options.push('psa-monitoring', 'dre');
+
+            // Risk-based follow-up
+            if (['unfav-intermediate', 'high', 'very-high', 'metastatic'].includes(risk)) {
+                options.push('imaging-restaging', 'bone-health');
+            }
+
+            if (['high', 'very-high', 'metastatic'].includes(risk)) {
+                options.push('functional-qol');
+            }
+
+            // Add MRI for intermediate and high-risk
+            if (['fav-intermediate', 'unfav-intermediate', 'high', 'very-high'].includes(risk)) {
+                options.push('mri');
+            }
+
+            // Add repeat biopsy considerations for AS patients
+            if (risk === 'very-low' || risk === 'low' || (risk === 'fav-intermediate' && currentCase.selectiveCriteria?.eligibleForAS)) {
+                options.push('repeat-biopsy');
+            }
+
+            return options;
+        }
+
+        function displayTreatmentOptions() {
+            const grid = document.getElementById('treatmentGrid');
+            grid.innerHTML = '';
+
+            const treatmentDetails = {
+                'active-surveillance': {
+                    icon: 'fas fa-eye',
+                    title: 'Active Surveillance',
+                    color: 'bg-blue-500'
+                },
+                'watchful-waiting': {
+                    icon: 'fas fa-clock',
+                    title: 'Watchful Waiting',
+                    color: 'bg-gray-500'
+                },
+                'radical-prostatectomy': {
+                    icon: 'fas fa-cut',
+                    title: 'Radical Prostatectomy',
+                    color: 'bg-red-500'
+                },
+                'ebrt': {
+                    icon: 'fas fa-radiation',
+                    title: 'External Beam RT',
+                    color: 'bg-purple-500'
+                },
+                'brachytherapy': {
+                    icon: 'fas fa-dot-circle',
+                    title: 'Brachytherapy',
+                    color: 'bg-indigo-500'
+                },
+                'combined-modality': {
+                    icon: 'fas fa-layer-group',
+                    title: 'Combined Modality',
+                    color: 'bg-yellow-600'
+                },
+                'adt': {
+                    icon: 'fas fa-pills',
+                    title: 'Androgen Deprivation',
+                    color: 'bg-green-500'
+                },
+                'systemic-intensification': {
+                    icon: 'fas fa-flask',
+                    title: 'Systemic Intensification',
+                    color: 'bg-pink-500'
+                },
+                'palliative': {
+                    icon: 'fas fa-heart',
+                    title: 'Palliative Care',
+                    color: 'bg-teal-500'
+                }
+            };
+
+            treatmentOptions.forEach(option => {
+                const details = treatmentDetails[option];
+                if (details) {
+                    const card = document.createElement('div');
+                    card.className = `treatment-card ${details.color} text-white p-4 rounded-lg cursor-pointer hover:shadow-lg transition-all duration-200`;
+                    card.onclick = () => openTreatmentModal(option);
+                    card.innerHTML = `
+                        <div class="text-center">
+                            <i class="${details.icon} text-2xl mb-2"></i>
+                            <div class="font-semibold text-sm">${details.title}</div>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        // Follow-up Display Function
+        function displayFollowupOptions() {
+            const grid = document.getElementById('followupGrid');
+            grid.innerHTML = '';
+
+            const followupDetails = {
+                'psa-monitoring': {
+                    icon: 'fas fa-chart-line',
+                    title: 'PSA Monitoring',
+                    color: 'bg-blue-600'
+                },
+                'dre': {
+                    icon: 'fas fa-hand-paper',
+                    title: 'Digital Rectal Exam',
+                    color: 'bg-green-600'
+                },
+                'mri': {
+                    icon: 'fas fa-magnet',
+                    title: 'MRI Follow-up',
+                    color: 'bg-purple-600'
+                },
+                'repeat-biopsy': {
+                    icon: 'fas fa-syringe',
+                    title: 'Repeat Biopsy',
+                    color: 'bg-red-600'
+                },
+                'imaging-restaging': {
+                    icon: 'fas fa-x-ray',
+                    title: 'Imaging/Restaging',
+                    color: 'bg-gray-600'
+                },
+                'bone-health': {
+                    icon: 'fas fa-bone',
+                    title: 'Bone Health',
+                    color: 'bg-yellow-600'
+                },
+                'functional-qol': {
+                    icon: 'fas fa-smile',
+                    title: 'Functional/QoL Assessment',
+                    color: 'bg-teal-600'
+                }
+            };
+
+            followupOptions.forEach(option => {
+                const details = followupDetails[option];
+                if (details) {
+                    const card = document.createElement('div');
+                    card.className = `treatment-card ${details.color} text-white p-4 rounded-lg cursor-pointer hover:shadow-lg transition-all duration-200`;
+                    card.onclick = () => openFollowupModal(option);
+                    card.innerHTML = `
+                        <div class="text-center">
+                            <i class="${details.icon} text-2xl mb-2"></i>
+                            <div class="font-semibold text-sm">${details.title}</div>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        // Modal Functions
+        function openTreatmentModal(treatment) {
+            const modal = document.getElementById('treatmentModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+
+            const treatmentContent = getTreatmentContent(treatment);
+            title.textContent = treatmentContent.title;
+            content.innerHTML = treatmentContent.content;
+
+            modal.classList.remove('hidden');
+        }
+
+        function openFollowupModal(followup) {
+            const modal = document.getElementById('treatmentModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+
+            const followupContent = getFollowupContent(followup);
+            title.textContent = followupContent.title;
+            content.innerHTML = followupContent.content;
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('treatmentModal').classList.add('hidden');
+        }
+
+        function getTreatmentContent(treatment) {
+            const contents = {
+                'active-surveillance': {
+                    title: 'Active Surveillance',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection (EAU 2025)</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Very low risk:</strong> PSA ≤10, cT1c-T2a, Gleason ≤6, ≤2 positive cores, ≤50% cancer in any core, PSA density ≤0.15</li>
+                                    <li><strong>Low risk:</strong> PSA ≤10, cT1c-T2a, Gleason ≤6</li>
+                                    <li><strong>Select favorable intermediate risk:</strong> Grade Group 2 (3+4), ≤3 positive cores, PSA density ≤0.20, low volume disease</li>
+                                    <li>Life expectancy ≥10 years preferred</li>
+                                    <li>Patient compliance and psychological suitability essential</li>
+                                    <li>MRI-visible lesions should be PI-RADS ≤3</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Contraindications</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>High-grade disease (Gleason ≥8)</li>
+                                    <li>High-volume intermediate risk disease</li>
+                                    <li>Clinical stage T3/T4</li>
+                                    <li>PSA-DT <3 months</li>
+                                    <li>Patient anxiety precluding compliance</li>
+                                    <li>Failure to meet selective criteria for risk group</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Enhanced Monitoring Protocol (EAU 2025)</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Year 1:</strong> PSA/DRE every 3-6 months</li>
+                                    <li><strong>Year 2+:</strong> PSA/DRE every 6-12 months</li>
+                                    <li><strong>Confirmatory biopsy:</strong> Within 6-18 months of enrollment</li>
+                                    <li><strong>Repeat biopsy:</strong> Based on PSA kinetics, DRE changes, or MRI progression</li>
+                                    <li><strong>MRI:</strong> Consider repeat if clinical suspicion or PSA changes</li>
+                                    <li><strong>PSA kinetics:</strong> Calculate PSA-DT at each visit</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Triggers for Intervention</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Grade reclassification (≥Gleason 7)</li>
+                                    <li>Volume progression (>2-3 cores positive, >50% any core)</li>
+                                    <li>PSA-DT <3 months on serial measurements</li>
+                                    <li>Clinical progression (DRE changes)</li>
+                                    <li>MRI progression (new PI-RADS 4-5 lesions)</li>
+                                    <li>Patient preference change</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Active Surveillance Update</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - AS Protocols</li>
+                                    <li>Campbell's Urology (2025) - Conservative Management Strategies</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'radical-prostatectomy': {
+                    title: 'Radical Prostatectomy',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Life expectancy ≥10 years (≥15 years for low risk)</li>
+                                    <li>Clinically localized disease (cT1c-T3a)</li>
+                                    <li>Low to high-risk prostate cancer</li>
+                                    <li>Failed selective criteria for active surveillance</li>
+                                    <li>Patient preference for surgical management</li>
+                                    <li>Absence of significant surgical comorbidities</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Surgical Approaches</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Robot-assisted (RALP):</strong> Most common, enhanced 3D visualization, reduced blood loss</li>
+                                    <li><strong>Laparoscopic:</strong> Minimally invasive alternative, experienced centers</li>
+                                    <li><strong>Open retropubic:</strong> Complex cases, prior surgery, surgeon preference</li>
+                                    <li><strong>Perineal:</strong> Limited indications, no lymph node dissection capability</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Nerve-Sparing Considerations</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Bilateral nerve-sparing:</strong> Low risk, normal preop function, <65 years</li>
+                                    <li><strong>Unilateral nerve-sparing:</strong> Intermediate risk, tumor location</li>
+                                    <li><strong>Non-nerve-sparing:</strong> High risk, extracapsular extension suspected</li>
+                                    <li><strong>Intraoperative decisions:</strong> Based on frozen section, tumor location</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Oncologic Outcomes</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Very low/Low risk:</strong> 90-98% biochemical control at 10 years</li>
+                                    <li><strong>Intermediate risk:</strong> 75-90% biochemical control at 10 years</li>
+                                    <li><strong>High risk:</strong> 60-80% biochemical control at 10 years</li>
+                                    <li><strong>Positive surgical margins:</strong> 8-25% depending on risk and technique</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-teal-700">Functional Outcomes</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Continence recovery:</strong> 90-97% at 12 months (robot-assisted)</li>
+                                    <li><strong>Erectile function recovery:</strong> 40-80% at 24 months (nerve-sparing, age-dependent)</li>
+                                    <li><strong>Predictors:</strong> Age, preoperative function, nerve-sparing, surgeon experience</li>
+                                    <li><strong>Penile rehabilitation:</strong> Early initiation improves outcomes</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Radical Prostatectomy</li>
+                                    <li>Campbell's Urology (2025) - Robotic and Open Techniques</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Surgical Outcomes</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'watchful-waiting': {
+                    title: 'Watchful Waiting',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Life expectancy <5-10 years</li>
+                                    <li>Asymptomatic disease</li>
+                                    <li>Significant comorbidities precluding active treatment</li>
+                                    <li>Patient preference for conservative management</li>
+                                    <li>Poor surgical candidates</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Management Approach</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Symptom-directed care</li>
+                                    <li>PSA monitoring every 6-12 months</li>
+                                    <li>DRE annually or as clinically indicated</li>
+                                    <li>Treatment only when symptomatic progression</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Conservative Management</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Watchful Waiting</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'ebrt': {
+                    title: 'External Beam Radiotherapy (EBRT)',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Life expectancy ≥5-10 years depending on risk</li>
+                                    <li>Localized prostate cancer (all risk groups)</li>
+                                    <li>Patient preference for non-surgical approach</li>
+                                    <li>Significant surgical comorbidities</li>
+                                    <li>Locally advanced disease (T3-T4)</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Treatment Techniques</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>IMRT/VMAT:</strong> Standard technique, dose escalation >74-78 Gy</li>
+                                    <li><strong>SBRT:</strong> Selected cases, hypofractionated approach</li>
+                                    <li><strong>Proton therapy:</strong> Advanced centers, reduced integral dose</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Dose Fractionation</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Conventional:</strong> 1.8-2.0 Gy/fraction to 74-78 Gy</li>
+                                    <li><strong>Moderate hypofractionation:</strong> 2.5-3.0 Gy/fraction</li>
+                                    <li><strong>SBRT:</strong> 7-10 Gy/fraction in 5 fractions</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Radiotherapy</li>
+                                    <li>Campbell's Urology (2025) - Radiation Treatment</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'brachytherapy': {
+                    title: 'Brachytherapy',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Low to intermediate risk prostate cancer</li>
+                                    <li>Prostate volume <60 cc (LDR)</li>
+                                    <li>IPSS <15, good urinary function</li>
+                                    <li>No prior TURP (relative contraindication)</li>
+                                    <li>Life expectancy ≥10 years</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Treatment Options</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>LDR (I-125, Pd-103):</strong> Permanent seed implants</li>
+                                    <li><strong>HDR:</strong> Temporary high-dose rate treatment</li>
+                                    <li><strong>Combined approaches:</strong> EBRT + brachy boost</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Oncologic Outcomes</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Low risk:</strong> 85-95% biochemical control at 10 years</li>
+                                    <li><strong>Intermediate risk:</strong> 75-90% biochemical control</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Brachytherapy</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Brachytherapy</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'combined-modality': {
+                    title: 'Combined Modality Treatment',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Intermediate to high-risk prostate cancer</li>
+                                    <li>Locally advanced disease (T3-T4)</li>
+                                    <li>Unfavorable intermediate risk features</li>
+                                    <li>High-risk disease requiring multimodal approach</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Treatment Combinations</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>EBRT + ADT:</strong> 4-6 months (intermediate), 18-36 months (high risk)</li>
+                                    <li><strong>EBRT + Brachytherapy boost:</strong> Dose escalation strategy</li>
+                                    <li><strong>RP + Adjuvant RT:</strong> Positive margins, pT3 disease</li>
+                                    <li><strong>Systemic + Local therapy:</strong> Metastatic disease</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">ADT Duration Guidelines</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Unfavorable intermediate:</strong> 4-6 months</li>
+                                    <li><strong>High risk:</strong> 18-24 months</li>
+                                    <li><strong>Very high risk:</strong> 24-36 months</li>
+                                    <li><strong>Locally advanced:</strong> 2-3 years</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Combined Treatment</li>
+                                    <li>Campbell's Urology (2025) - Multimodal Management</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'adt': {
+                    title: 'Androgen Deprivation Therapy (ADT)',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Metastatic prostate cancer (primary indication)</li>
+                                    <li>Biochemical recurrence with short PSA-DT</li>
+                                    <li>Adjuvant to radiotherapy (intermediate-high risk)</li>
+                                    <li>Neoadjuvant therapy (select cases)</li>
+                                    <li>Locally advanced disease</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">ADT Options</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>GnRH agonists:</strong> Leuprolide, goserelin (standard)</li>
+                                    <li><strong>GnRH antagonists:</strong> Degarelix (rapid suppression)</li>
+                                    <li><strong>Orchiectomy:</strong> Surgical castration (immediate, permanent)</li>
+                                    <li><strong>Antiandrogens:</strong> Combination or monotherapy</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Side Effects Management</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Bone health:</strong> Calcium, vitamin D, bisphosphonates</li>
+                                    <li><strong>Cardiovascular:</strong> Monitor lipids, diabetes, exercise</li>
+                                    <li><strong>Sexual function:</strong> Counseling, PDE5 inhibitors</li>
+                                    <li><strong>Hot flashes:</strong> Lifestyle modifications, medications</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Hormone Therapy</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - ADT Management</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'systemic-intensification': {
+                    title: 'Systemic Intensification',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Patient Selection</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Metastatic hormone-sensitive prostate cancer (mHSPC)</li>
+                                    <li>High-volume disease (visceral metastases, ≥4 bone lesions)</li>
+                                    <li>High-risk features (Gleason ≥8, short PSA-DT)</li>
+                                    <li>Good performance status (ECOG 0-1)</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Treatment Options</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>ADT + Abiraterone:</strong> LATITUDE, STAMPEDE studies</li>
+                                    <li><strong>ADT + Enzalutamide:</strong> ENZAMET, ARCHES trials</li>
+                                    <li><strong>ADT + Docetaxel:</strong> CHAARTED, STAMPEDE protocols</li>
+                                    <li><strong>ADT + Apalutamide:</strong> TITAN study results</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Patient Selection Criteria</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>High-volume disease:</strong> Prefer docetaxel or ARSI</li>
+                                    <li><strong>Low-volume disease:</strong> ARSI preferred over docetaxel</li>
+                                    <li><strong>De novo vs recurrent:</strong> Consider timing and prior therapy</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Advanced Disease</li>
+                                    <li>Campbell's Urology (2025) - Systemic Therapy</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'palliative': {
+                    title: 'Palliative Care',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications & Goals</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li>Advanced/metastatic disease with symptoms</li>
+                                    <li>Limited life expectancy (<2 years)</li>
+                                    <li>Focus on quality of life and symptom control</li>
+                                    <li>Multidisciplinary team approach</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Symptom Management</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Bone pain:</strong> Radiotherapy, bisphosphonates, opioids</li>
+                                    <li><strong>Urinary symptoms:</strong> TURP, catheterization, stents</li>
+                                    <li><strong>Spinal cord compression:</strong> Steroids, radiotherapy, surgery</li>
+                                    <li><strong>Fatigue/weakness:</strong> Supportive care, nutrition</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Bone-Targeted Therapy</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Denosumab:</strong> RANKL inhibitor, SRE prevention</li>
+                                    <li><strong>Zoledronic acid:</strong> Bisphosphonate, bone protection</li>
+                                    <li><strong>Radium-223:</strong> Bone-seeking radioisotope</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Palliative Care</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Supportive Care</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                }
+            };
+
+            return contents[treatment] || { 
+                title: 'Treatment Information', 
+                content: '<div class="text-center py-8">Detailed information available in full system.</div>' 
+            };
+        }
+
+        function getFollowupContent(followup) {
+            const contents = {
+                'psa-monitoring': {
+                    title: 'PSA Monitoring',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Enhanced Monitoring Schedule by Treatment (EAU 2025)</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Active Surveillance:</strong> Every 3-6 months (Year 1), every 6-12 months (Year 2+)</li>
+                                    <li><strong>Post-Radical Prostatectomy:</strong> Every 3 months × 2 years, every 6 months × 3 years, annually thereafter</li>
+                                    <li><strong>Post-Radiotherapy:</strong> Every 3-6 months × 2 years, every 6 months × 3 years, annually thereafter</li>
+                                    <li><strong>ADT patients:</strong> Every 3 months initially, then every 6 months when stable</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">PSA Failure Definitions</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Post-RP:</strong> PSA ≥0.2 ng/mL on 2 consecutive measurements ≥8 weeks apart</li>
+                                    <li><strong>Post-RT:</strong> PSA nadir + 2 ng/mL (Phoenix definition)</li>
+                                    <li><strong>Active Surveillance:</strong> PSA-DT <3 months as trigger for intervention</li>
+                                    <li><strong>ADT failure:</strong> 3 consecutive rises with castrate testosterone</li>
+                                </ul>
+                            </div>
+
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">PSA Kinetics Assessment</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>PSA Doubling Time:</strong> Calculate with ≥3 measurements over ≥3 months</li>
+                                    <li><strong>Rapid rise:</strong> PSA-DT <6 months indicates aggressive disease</li>
+                                    <li><strong>PSA velocity:</strong> >0.75 ng/mL/year (post-RP) or >2 ng/mL/year (post-RT)</li>
+                                    <li><strong>Trigger for imaging:</strong> PSA-DT <12 months or rapid absolute increase</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'dre': {
+                    title: 'Digital Rectal Examination',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Follow-up DRE Schedule</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Active Surveillance:</strong> Every 6-12 months, correlate with PSA</li>
+                                    <li><strong>Post-treatment:</strong> Annually for most patients</li>
+                                    <li><strong>High-risk cases:</strong> Every 6 months for first 2 years</li>
+                                    <li><strong>Symptomatic patients:</strong> As clinically indicated</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-red-700">Abnormal Findings</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>New nodules or induration:</strong> Consider imaging, biopsy</li>
+                                    <li><strong>Progressive disease:</strong> Local recurrence workup</li>
+                                    <li><strong>Changes from baseline:</strong> Document carefully</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Follow-up Protocols</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Physical Examination</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'mri': {
+                    title: 'MRI Follow-up',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">MRI Indications in Follow-up</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Active Surveillance:</strong> Baseline, then as clinically indicated</li>
+                                    <li><strong>PSA failure:</strong> Rule out local recurrence</li>
+                                    <li><strong>Clinical progression:</strong> Assess extent of disease</li>
+                                    <li><strong>Pre-salvage therapy:</strong> Restaging imaging</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Interpretation Guidelines</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>PI-RADS scoring:</strong> Use for active surveillance monitoring</li>
+                                    <li><strong>Post-treatment changes:</strong> Distinguish from recurrence</li>
+                                    <li><strong>Local recurrence:</strong> Correlate with PSA kinetics</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Imaging in Follow-up</li>
+                                    <li>Campbell's Urology (2025) - Advanced Imaging</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'repeat-biopsy': {
+                    title: 'Repeat Biopsy',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Indications for Repeat Biopsy</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Active Surveillance:</strong> Confirmatory biopsy within 6-18 months</li>
+                                    <li><strong>PSA rise:</strong> Unexplained PSA increase during AS</li>
+                                    <li><strong>Clinical progression:</strong> DRE changes, MRI progression</li>
+                                    <li><strong>Protocol-driven:</strong> Systematic surveillance biopsies</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Biopsy Strategy</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>MRI-targeted:</strong> Focus on new or progressing lesions</li>
+                                    <li><strong>Systematic sampling:</strong> 12-core template biopsy</li>
+                                    <li><strong>Combined approach:</strong> Targeted + systematic cores</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Active Surveillance Protocols</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - Biopsy Techniques</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'imaging-restaging': {
+                    title: 'Imaging & Restaging',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Imaging Schedule by Risk</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>High-risk patients:</strong> CT/MRI at 6-12 months, then annually</li>
+                                    <li><strong>PSA failure:</strong> PSMA-PET if available, conventional imaging</li>
+                                    <li><strong>Metastatic disease:</strong> Every 3-6 months initially</li>
+                                    <li><strong>Restaging triggers:</strong> PSA-DT <12 months, clinical progression</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Advanced Imaging Options</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>PSMA-PET:</strong> Biochemical recurrence, PSA >0.2 ng/mL post-RP</li>
+                                    <li><strong>Bone scan:</strong> Symptomatic patients, PSA >20, high-risk follow-up</li>
+                                    <li><strong>CT chest/abdomen/pelvis:</strong> Staging, surveillance high-risk cases</li>
+                                    <li><strong>MRI pelvis:</strong> Local recurrence assessment</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Imaging and Restaging</li>
+                                    <li>Campbell's Urology (2025) - Advanced Imaging Techniques</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'bone-health': {
+                    title: 'Bone Health Assessment',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Bone Health Monitoring</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>ADT patients:</strong> DEXA scan baseline, then annually</li>
+                                    <li><strong>Bone markers:</strong> Monitor alkaline phosphatase, bone-specific ALP</li>
+                                    <li><strong>Fracture risk assessment:</strong> FRAX calculator, clinical evaluation</li>
+                                    <li><strong>Metastatic patients:</strong> Regular bone imaging, symptom assessment</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Bone Protection Strategies</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Calcium/Vitamin D:</strong> 1200mg calcium + 800-1000 IU vitamin D daily</li>
+                                    <li><strong>Exercise:</strong> Weight-bearing activities, resistance training 3x/week</li>
+                                    <li><strong>Bisphosphonates:</strong> T-score ≤-2.5 or fragility fracture history</li>
+                                    <li><strong>Denosumab:</strong> Alternative for osteoporosis, SRE prevention</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Monitoring Schedule</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>DEXA scan:</strong> Baseline, then every 1-2 years on ADT</li>
+                                    <li><strong>Laboratory monitoring:</strong> Calcium, phosphate, PTH, 25-OH vitamin D</li>
+                                    <li><strong>Clinical assessment:</strong> Fracture history, fall risk, pain evaluation</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Bone Health Management</li>
+                                    <li>Online Textbook of Urology by Dirk Manski, MD - ADT Side Effects</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                },
+                'functional-qol': {
+                    title: 'Functional/QoL Assessment',
+                    content: `
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-blue-700">Quality of Life Domains</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Urinary function:</strong> IPSS questionnaire, incontinence severity</li>
+                                    <li><strong>Sexual function:</strong> IIEF-5, EPIC sexual domain assessment</li>
+                                    <li><strong>Bowel function:</strong> EPIC bowel domain, rectal symptoms</li>
+                                    <li><strong>General QoL:</strong> FACT-P, SF-36, anxiety/depression screening</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-green-700">Assessment Schedule</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Baseline:</strong> Pre-treatment comprehensive assessment</li>
+                                    <li><strong>Post-treatment:</strong> 3, 6, 12 months, then annually</li>
+                                    <li><strong>Long-term:</strong> Annual assessment for 5+ years</li>
+                                    <li><strong>Symptom-directed:</strong> Any time patient reports concerns</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-orange-700">Intervention Strategies</h4>
+                                <ul class="list-disc pl-5 mb-4 space-y-1">
+                                    <li><strong>Erectile dysfunction:</strong> PDE5 inhibitors, penile rehabilitation, prosthesis</li>
+                                    <li><strong>Incontinence:</strong> Pelvic floor therapy, pharmacotherapy, surgical options</li>
+                                    <li><strong>Hormonal effects:</strong> Exercise programs, nutrition counseling, psychological support</li>
+                                    <li><strong>Bowel dysfunction:</strong> Dietary modifications, medications, specialist referral</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg mb-3 text-purple-700">Key References</h4>
+                                <ul class="list-disc pl-5 mb-4">
+                                    <li>EAU 2025 Prostate Cancer Guidelines - Quality of Life Assessment</li>
+                                    <li>Campbell's Urology (2025) - Functional Outcomes Management</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                }
+            };
+
+            return contents[followup] || { 
+                title: 'Follow-up Information', 
+                content: '<div class="text-center py-8">Detailed follow-up protocols available in full system.</div>' 
+            };
+        }
+
+        // Case Management Functions
+        function saveCase() {
+            const patientName = document.getElementById('patientName').value;
+            const patientId = document.getElementById('patientId').value;
+            
+            if (!patientName || !patientId) {
+                alert('Please enter patient name and ID before saving');
+                return;
+            }
+
+            const caseData = {
+                patientInfo: {
+                    name: patientName,
+                    id: patientId,
+                    age: document.getElementById('patientAge').value
+                },
+                riskStratification: currentCase.riskStratification || {},
+                lifeExpectancy: currentCase.lifeExpectancy || {},
+                psaDT: currentCase.psaDT || {},
+                treatmentPlan: currentCase.treatmentPlan || {},
+                selectiveCriteria: currentCase.selectiveCriteria || {},
+                timestamp: new Date().toISOString()
+            };
+
+            const caseKey = `prostate_case_${patientId}`;
+            localStorage.setItem(caseKey, JSON.stringify(caseData));
+
+            updateSavedCasesDropdown();
+            alert('Case saved successfully!');
+        }
+
+        function loadCase() {
+            const selectedCase = document.getElementById('savedCases').value;
+            if (!selectedCase) {
+                alert('Please select a case to load');
+                return;
+            }
+
+            const caseData = JSON.parse(localStorage.getItem(selectedCase));
+            if (!caseData) {
+                alert('Case data not found');
+                return;
+            }
+
+            // Load patient info
+            document.getElementById('patientName').value = caseData.patientInfo.name || '';
+            document.getElementById('patientId').value = caseData.patientInfo.id || '';
+            document.getElementById('patientAge').value = caseData.patientInfo.age || '';
+
+            // Restore case data
+            currentCase = caseData;
+            alert('Case loaded successfully!');
+        }
+
+        function deleteCase() {
+            const selectedCase = document.getElementById('savedCases').value;
+            if (!selectedCase) {
+                alert('Please select a case to delete');
+                return;
+            }
+
+            if (confirm('Are you sure you want to delete this case? This action cannot be undone.')) {
+                localStorage.removeItem(selectedCase);
+                updateSavedCasesDropdown();
+                alert('Case deleted successfully!');
+            }
+        }
+
+        function updateSavedCasesDropdown() {
+            const dropdown = document.getElementById('savedCases');
+            dropdown.innerHTML = '<option value="">Select a saved case</option>';
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith('prostate_case_')) {
+                    const caseData = JSON.parse(localStorage.getItem(key));
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = `${caseData.patientInfo.name} (${caseData.patientInfo.id}) - ${new Date(caseData.timestamp).toLocaleDateString()}`;
+                    dropdown.appendChild(option);
+                }
+            }
+        }
+
+        function exportToPDF() {
+            window.print();
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateSavedCasesDropdown();
+            
+            // Auto-update PSA-DT badge when input changes
+            document.getElementById('managementPSADT').addEventListener('input', function(e) {
+                const value = parseFloat(e.target.value);
+                if (!isNaN(value)) {
+                    updatePSADTBadge(value);
+                }
+            });
+
+            // Initialize empty PSA chart
+            updatePSAChart([]);
+        });
+
+        // Modal close on outside click
+        document.getElementById('treatmentModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
