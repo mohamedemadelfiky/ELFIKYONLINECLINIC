@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EL FIKY CLINICAL NAVIGATOR - Enhanced Localized Prostate Cancer</title>
+    <title>عيادة د.محمد عماد الفقي - استشاري جراحة ومناظير المسالك البولية</title>
     
     <!-- External Libraries -->
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
@@ -12,12 +12,114 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
+        * {
+            direction: rtl;
+        }
+        
+        body {
+            font-family: 'Cairo', sans-serif;
+        }
+        
+        .hero-section {
+            background: linear-gradient(135deg, #1f3a68 0%, #2d5a8c 100%);
+            color: white;
+            padding: 60px 20px;
+            text-align: center;
+            margin-bottom: 40px;
+            border-bottom: 4px solid #10b981;
+        }
+        
+        .hero-section h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
+        
+        .hero-section .subtitle {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #e0f2fe;
+        }
+        
+        .hero-section .intro-text {
+            font-size: 1rem;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 0 auto 30px;
+            color: #f0f9ff;
+        }
+        
+        .clinic-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .clinic-info p {
+            margin: 8px 0;
+            font-size: 0.95rem;
+        }
+        
+        .clinic-info a {
+            color: #fbbf24;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.3s;
+        }
+        
+        .clinic-info a:hover {
+            color: #fcd34d;
+        }
+        
+        .contact-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-top: 3px solid #10b981;
+        }
+        
+        .contact-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 0;
+            font-size: 0.95rem;
+        }
+        
+        .contact-item i {
+            margin-left: 10px;
+            color: #1f3a68;
+            font-size: 1.2rem;
+        }
+        
+        .contact-item a {
+            color: #2d5a8c;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.3s;
+        }
+        
+        .contact-item a:hover {
+            color: #10b981;
+        }
+        
         @media print {
             .no-print { display: none !important; }
             body { font-size: 12px; }
             .modal { position: static !important; display: block !important; }
         }
+            .no-print { display: none !important; }
+            body { font-size: 12px; }
+            .modal { position: static !important; display: block !important; }
+        }
+        
         
         .modal-overlay {
             background-color: rgba(0, 0, 0, 0.5);
@@ -69,15 +171,46 @@
     </style>
 </head>
 <body class="bg-gray-50 font-sans">
-    <!-- Header -->
-    <header class="bg-blue-800 text-white py-4 shadow-lg no-print">
+    <!-- Hero Section -->
+    <section class="hero-section no-print">
         <div class="container mx-auto px-4">
-            <h1 class="text-2xl md:text-3xl font-bold text-center">
-                <i class="fas fa-stethoscope mr-2"></i>EL FIKY CLINICAL NAVIGATOR
+            <h1>
+                <i class="fas fa-hospital-user" style="margin-left: 10px;"></i>عيادة د.محمد عماد الفقي
             </h1>
-            <p class="text-center text-blue-100 mt-1">Enhanced for Localized Prostate Cancer Management</p>
+            <p class="subtitle">استشاري جراحة ومناظير المسالك البولية وأمراض الذكورة</p>
+            <p class="subtitle" style="font-size: 1rem; margin-top: -10px;">معهد ناصر بالقاهرة</p>
+            
+            <div class="intro-text">
+                <p style="font-weight: 600; font-size: 1.1rem; margin-bottom: 15px;">
+                    ابدأ رحلتك التشخيصية بدقة من مكانك الآن بدون انتظار ولا تأخير
+                </p>
+                <p>
+                    لأننا ندرك قيمة الوقت لحالاتنا، حرصنا على توفير عناء البحث على الإنترنت عن الأعراض واحتمالات التشخيص، وتحديد مدى أهمية وسرعة تحديد درجة الخطورة. ولتجنب الوقوع فريسة لجهل أو تضليل المواقع غير الموثوقة، نقدم بين أيديكم دليلاً مبنياً على أساس علمي قوي، يسهل عليكم فوراً معرفة أهم التشخيصات المحتملة بناءً على شكواكم، وأهمية عامل الوقت والانتظار مع كل تشخيص.
+                </p>
+            </div>
+            
+            <div class="clinic-info">
+                <p><i class="fas fa-map-marker-alt" style="margin-left: 10px;"></i><strong>عنوان العيادة:</strong> شارع التلاتيني أمام سينما مصر، برج قناة السويس، الدور الأول بجوار فاميلي لاب، بورسعيد</p>
+                <p style="margin-top: 12px;">
+                    <a href="https://maps.app.goo.gl/qWvP2z4PKzFsecmP7" target="_blank">
+                        <i class="fas fa-external-link-alt" style="margin-left: 8px;"></i>اضغط هنا لفتح الموقع على جوجل ماب
+                    </a>
+                </p>
+            </div>
+            
+            <div class="contact-section">
+                <div class="contact-item">
+                    <a href="tel:01010072875"><i class="fas fa-phone"></i>01010072875</a>
+                    <span style="margin-left: 15px;">رقم تليفون الحجز:</span>
+                </div>
+                <div class="contact-item">
+                    <a href="https://wa.me/201005120127" target="_blank"><i class="fab fa-whatsapp"></i>01005120127</a>
+                    <span style="margin-left: 15px;">واتساب لإرسال التقارير:</span>
+                </div>
+            </div>
         </div>
-    </header>
+    </section>
+
 
     <div class="container mx-auto px-4 py-6 max-w-7xl">
         

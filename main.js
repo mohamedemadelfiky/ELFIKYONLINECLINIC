@@ -305,74 +305,168 @@ function exportReport() {
     generateReportImage(reportData);
 }
 
-// توليد صورة التقرير
+// Enhanced Report Generation with Table and Colors
 function generateReportImage(reportData) {
     const canvas = document.getElementById('reportCanvas');
-    const ctx = canvas.getContext('2d');
+    if (!canvas) {
+        // Create canvas if it doesn't exist
+        const newCanvas = document.createElement('canvas');
+        newCanvas.id = 'reportCanvas';
+        newCanvas.width = 1200;
+        newCanvas.height = 1600;
+        document.body.appendChild(newCanvas);
+    }
     
-    // تعيين خلفية بيضاء
+    const ctx = canvas.getContext('2d');
+    canvas.width = 1200;
+    canvas.height = 1600;
+    
+    // Color scheme for medical report
+    const colors = {
+        emergency: '#dc2626',    // Red
+        urgent: '#f97316',       // Orange
+        routine: '#10b981',      // Green
+        header: '#1f3a68',       // Dark Blue
+        border: '#e5e7eb',       // Light Gray
+        text: '#1f2937',         // Dark Gray
+        lightBg: '#f9fafb'       // Very Light Gray
+    };
+    
+    let y = 30;
+    const padding = 40;
+    const lineHeight = 25;
+    const tableWidth = canvas.width - (padding * 2);
+    
+    // Helper function to draw text
+    function drawText(text, x, yPos, fontSize = 14, fontWeight = 'normal', color = colors.text) {
+        ctx.fillStyle = color;
+        ctx.font = `${fontWeight} ${fontSize}px 'Cairo', Arial, sans-serif`;
+        ctx.textAlign = 'right';
+        ctx.fillText(text, x, yPos);
+    }
+    
+    // Helper function to draw a rectangle
+    function drawRect(x, yPos, width, height, fillColor, strokeColor = null) {
+        ctx.fillStyle = fillColor;
+        ctx.fillRect(x, yPos, width, height);
+        if (strokeColor) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, yPos, width, height);
+        }
+    }
+    
+    // Background
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     
-    // إعداد الخط
-    ctx.fillStyle = '#2c3e50';
-    ctx.font = 'bold 24px Tajawal';
-    ctx.textAlign = 'right';
+    // Header with clinic info
+    drawRect(0, 0, canvas.width, 120, colors.header);
+    drawText('تقرير التشخيص الطبي', canvas.width - padding, y + 20, 28, 'bold', '#ffffff');
+    drawText('عيادة د.محمد عماد الفقي', canvas.width - padding, y + 50, 16, 'normal', '#e0f2fe');
+    drawText('استشاري جراحة ومناظير المسالك البولية وأمراض الذكورة', canvas.width - padding, y + 75, 12, 'normal', '#e0f2fe');
     
-    let y = 50;
+    y = 150;
     
-    // عنوان التقرير
-    ctx.fillText('تقرير التشخيص الطبي', canvas.width - 50, y);
-    y += 40;
+    // Patient Information Section
+    drawText('بيانات المريض', canvas.width - padding, y, 16, 'bold', colors.header);
+    y += 35;
     
-    // بيانات المريض
-    ctx.font = '18px Tajawal';
-    ctx.fillText(`اسم المريض: ${reportData.patient.name}`, canvas.width - 50, y);
-    y += 30;
-    ctx.fillText(`العمر: ${reportData.patient.age} سنة`, canvas.width - 50, y);
-    y += 30;
-    ctx.fillText(`الجنس: ${reportData.patient.gender === 'male' ? 'ذكر' : 'أنثى'}`, canvas.width - 50, y);
-    y += 30;
-    ctx.fillText(`فئة الأعراض: ${reportData.categoryName}`, canvas.width - 50, y);
-    y += 50;
+    const patientInfoData = [
+        { label: 'اسم المريض:', value: reportData.patient.name },
+        { label: 'العمر:', value: `${reportData.patient.age} سنة` },
+        { label: 'الجنس:', value: reportData.patient.gender === 'male' ? 'ذكر' : 'أنثى' },
+        { label: 'فئة الأعراض:', value: reportData.categoryName }
+    ];
     
-    // التشخيصات
-    ctx.font = 'bold 20px Tajawal';
-    ctx.fillText('التشخيصات المحتملة:', canvas.width - 50, y);
-    y += 40;
-    
-    ctx.font = '16px Tajawal';
-    reportData.diagnoses.forEach(diagnosis => {
-        ctx.fillText(`• ${diagnosis.name} (${diagnosis.confidence})`, canvas.width - 50, y);
-        y += 25;
-        ctx.fillText(`  ${diagnosis.description}`, canvas.width - 70, y);
-        y += 25;
-        ctx.fillText(`  درجة الطوارئ: ${diagnosis.urgency}`, canvas.width - 70, y);
-        y += 40;
+    patientInfoData.forEach((item, index) => {
+        const bgColor = index % 2 === 0 ? '#ffffff' : colors.lightBg;
+        drawRect(padding, y - 18, tableWidth, 25, bgColor, colors.border);
+        drawText(item.value, canvas.width - padding - 10, y, 13, 'normal', colors.text);
+        drawText(item.label, padding + 20, y, 13, 'bold', colors.header);
+        y += 30;
     });
     
-    // التحاليل الموصى بها
-    ctx.font = 'bold 20px Tajawal';
-    ctx.fillText('التحاليل الموصى بها:', canvas.width - 50, y);
-    y += 40;
+    y += 15;
     
-    ctx.font = '16px Tajawal';
-    ctx.fillText('التحاليل المعملية:', canvas.width - 50, y);
-    y += 30;
-    reportData.tests.lab.forEach(test => {
-        ctx.fillText(`• ${test}`, canvas.width - 70, y);
-        y += 25;
+    // Diagnoses Section
+    drawText('التشخيصات المحتملة', canvas.width - padding, y, 16, 'bold', colors.header);
+    y += 35;
+    
+    reportData.diagnoses.forEach((diagnosis, index) => {
+        // Determine color based on urgency
+        let urgencyColor = colors.routine;
+        let urgencyText = 'روتيني';
+        if (diagnosis.urgency === 'emergency') {
+            urgencyColor = colors.emergency;
+            urgencyText = 'طارئ';
+        } else if (diagnosis.urgency === 'urgent') {
+            urgencyColor = colors.urgent;
+            urgencyText = 'عاجل';
+        }
+        
+        // Diagnosis header with color indicator
+        drawRect(padding, y - 18, 8, 25, urgencyColor);
+        drawRect(padding + 8, y - 18, tableWidth - 8, 25, colors.lightBg, colors.border);
+        drawText(diagnosis.name, canvas.width - padding - 10, y, 13, 'bold', urgencyColor);
+        y += 30;
+        
+        // Confidence and urgency
+        drawRect(padding, y - 15, tableWidth, 22, '#ffffff', colors.border);
+        drawText(`نسبة الثقة: ${diagnosis.confidence}% | درجة الطوارئ: ${urgencyText}`, canvas.width - padding - 10, y, 11, 'normal', colors.text);
+        y += 27;
+        
+        // Description with bullet points
+        const descriptionLines = diagnosis.description.split('\n');
+        descriptionLines.forEach(line => {
+            if (line.trim()) {
+                drawRect(padding, y - 15, tableWidth, 22, '#ffffff', colors.border);
+                drawText(`• ${line.trim()}`, canvas.width - padding - 20, y, 11, 'normal', colors.text);
+                y += 22;
+            }
+        });
+        
+        y += 8;
+    });
+    
+    y += 10;
+    
+    // Recommended Tests Section
+    drawText('التحاليل والتصوير الموصى به', canvas.width - padding, y, 16, 'bold', colors.header);
+    y += 35;
+    
+    // Lab Tests
+    drawText('التحاليل المعملية:', canvas.width - padding, y, 13, 'bold', colors.header);
+    y += 28;
+    
+    reportData.tests.lab.forEach((test, index) => {
+        const bgColor = index % 2 === 0 ? '#ffffff' : colors.lightBg;
+        drawRect(padding, y - 15, tableWidth, 22, bgColor, colors.border);
+        drawText(`• ${test}`, canvas.width - padding - 20, y, 11, 'normal', colors.text);
+        y += 22;
+    });
+    
+    y += 15;
+    
+    // Imaging Tests
+    drawText('التصوير الطبي:', canvas.width - padding, y, 13, 'bold', colors.header);
+    y += 28;
+    
+    reportData.tests.imaging.forEach((test, index) => {
+        const bgColor = index % 2 === 0 ? '#ffffff' : colors.lightBg;
+        drawRect(padding, y - 15, tableWidth, 22, bgColor, colors.border);
+        drawText(`• ${test}`, canvas.width - padding - 20, y, 11, 'normal', colors.text);
+        y += 22;
     });
     
     y += 20;
-    ctx.fillText('التصوير الطبي:', canvas.width - 50, y);
-    y += 30;
-    reportData.tests.imaging.forEach(test => {
-        ctx.fillText(`• ${test}`, canvas.width - 70, y);
-        y += 25;
-    });
     
-    // تحميل الصورة
+    // Footer
+    drawRect(0, canvas.height - 60, canvas.width, 60, colors.header);
+    drawText('تم إنشاء هذا التقرير بناءً على الأعراض المدخلة. يرجى مراجعة الطبيب لإجراء الفحص السريري اللازم.', canvas.width - padding, canvas.height - 35, 11, 'normal', '#e0f2fe');
+    drawText(`التاريخ: ${new Date().toLocaleDateString('ar-EG')}`, canvas.width - padding, canvas.height - 15, 10, 'normal', '#e0f2fe');
+    
+    // Download the image
     canvas.toBlob(function(blob) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -384,6 +478,7 @@ function generateReportImage(reportData) {
         URL.revokeObjectURL(url);
     });
 }
+
 
 // مشاركة التقرير على واتساب
 function shareOnWhatsApp() {
